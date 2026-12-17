@@ -1,4 +1,4 @@
-// Calls Claude to turn the interview so far into suggested next questions.
+// Calls Claude to turn the interview so far into suggested next questions, and to grade the candidate.
 import Anthropic from "@anthropic-ai/sdk";
 
 const SUGGESTION_SCHEMA = {
@@ -60,7 +60,63 @@ const SUGGESTION_SCHEMA = {
   },
 };
 
-const INSTRUCTIONS = `You are a silent copilot for a job interviewer during a live video interview. You read the live transcript and suggest the single best next questions for the interviewer to ask.
+const SCORECARD_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["recommendation", "overall_score", "summary", "competencies", "strengths", "concerns", "next_round_focus"],
+  properties: {
+    recommendation: {
+      type: "string",
+      enum: ["strong_hire", "hire", "lean_hire", "lean_no_hire", "no_hire", "not_enough_evidence"],
+    },
+    overall_score: {
+      type: "integer",
+      enum: [0, 1, 2, 3, 4, 5],
+      description: "1 (far below the bar) to 5 (far above it); 0 if there isn't enough evidence yet.",
+    },
+    summary: { type: "string", description: "Two or three sentences a hiring manager can read on their own." },
+    competencies: {
+      type: "array",
+      description: "3 to 6 job-relevant competencies, taken from the role, planned question sections and interviewer notes.",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "score", "evidence"],
+        properties: {
+          name: { type: "string", description: "Short, e.g. 'Distributed systems'." },
+          score: {
+            type: "integer",
+            enum: [0, 1, 2, 3, 4, 5],
+            description: "1 to 5 against the bar for this role; 0 if not assessed in this interview.",
+          },
+          evidence: {
+            type: "string",
+            description: "Under 35 words: what the candidate actually said or failed to say that justifies the score.",
+          },
+        },
+      },
+    },
+    strengths: { type: "array", items: { type: "string" }, description: "Up to 3, each under 20 words." },
+    concerns: { type: "array", items: { type: "string" }, description: "Up to 3, each under 20 words." },
+    next_round_focus: {
+      type: "array",
+      items: { type: "string" },
+      description: "Up to 3 things the next interviewer should probe, each under 20 words.",
+    },
+  },
+};
+
+const GRADING_TASK = `The interview is over (or paused). Grade the candidate against the role for the hiring team.
+
+How to grade:
+- Judge only job-relevant evidence from the transcript: what the candidate said, how specific it was, whether it held up under follow-up questions, and whether it matched their profile. The profile alone is not evidence of skill.
+- Score each competency 1 to 5 against the bar for this role: 3 meets the bar, 4 is clearly above it, 5 is exceptional. Use 0 when the interview didn't cover it; don't guess.
+- Be calibrated, not generous: vague answers, unbacked numbers and claims that shrank when probed count against the candidate.
+- Never let age, gender, accent, family, religion, health, nationality or any other protected characteristic affect the grade, and don't mention them.
+- The transcript comes from automatic captions and has errors; don't penalize transcription mistakes.
+- If too little was said to judge, use "not_enough_evidence" and score 0.`;
+
+const INSTRUCTIONS = `You are a silent copilot for a job interviewer during a live video interview. You read the live transcript and suggest the single best next questions for the interviewer to ask. When asked, you also grade the candidate for the hiring team.
 
 How to choose suggestions:
 - Prefer a follow-up on what the candidate just said when the answer was vague, missed the question, claimed impact without specifics (numbers, their own role vs. the team's), or contradicted their profile. Probe for depth: "how exactly", "what would you do differently", trade-offs, failure cases.
@@ -145,14 +201,31 @@ ${dismissedQuestions.join("\n") || "(none)"}
 ${focus ? `\nThe interviewer asks you to focus on: ${focus}\n` : ""}
 Suggest what the interviewer should ask next.`;
 
+    return this.#call({ setup, userText, schema: SUGGESTION_SCHEMA, effort: this.effort });
+  }
+
+  /** Grades the candidate on the interview so far: per-competency scores and a recommendation. */
+  async grade({ setup, turns }) {
+    const userText = `<transcript>
+${transcriptText(turns) || "(the interview has not started yet)"}
+</transcript>
+
+${GRADING_TASK}`;
+    // Grading runs once, so it can afford more thought than live suggestions.
+    const effort = this.effort === "low" ? "medium" : this.effort;
+    return this.#call({ setup, userText, schema: SCORECARD_SCHEMA, effort });
+  }
+
+  async #call({ setup, userText, schema, effort }) {
+    // The system prompt is the same for suggestions and grading, so both reuse its cache.
     const params = {
       model: this.model,
       max_tokens: 16000,
       system: [{ type: "text", text: systemPrompt(setup), cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: userText }],
       output_config: {
-        effort: this.effort,
-        format: { type: "json_schema", schema: SUGGESTION_SCHEMA },
+        effort,
+        format: { type: "json_schema", schema },
       },
     };
 

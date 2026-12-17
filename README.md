@@ -1,7 +1,8 @@
 # Interview Copilot
 
-A Chrome extension that listens to a Google Meet interview and suggests, in real time,
-the best next questions for the interviewer to ask. Suggestions come from Claude, based on:
+A Chrome extension that listens to a Google Meet interview, suggests in real time the best
+next questions for the interviewer to ask, and grades the candidate when you're done.
+Suggestions and grades come from Claude, based on:
 
 1. what you give it beforehand: the role, the candidate's profile, your planned questions and notes
 2. what the candidate is saying, heard in one of three ways:
@@ -14,6 +15,38 @@ Only the Claude API key is required. Firebase (Google sign-in, Gemini Live) is o
 the extension runs with no sign-in, using Meet captions or Deepgram. Everything else in Setup is optional, and the job
 description, resume and planned questions can be uploaded as PDFs.
 
+## Screenshots
+
+From a fictional interview for a senior payments engineer (the sample interview in Setup).
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <b>Follow-up questions, live.</b> After each answer, Claude suggests what to ask next and why:
+      here, probing the idempotency answer, checking a resume claim the candidate couldn't back
+      up, and the next planned question. Signals flag strengths, vague answers and inconsistencies.
+      <br><br><img src="docs/screenshots/live-suggestions.png" alt="Suggested follow-up questions with reasons, and signals from the latest answer">
+    </td>
+    <td width="50%" valign="top">
+      <b>Grading the candidate.</b> Grade candidate scores each job-relevant skill from 1 to 5 with
+      the evidence behind it, gives a hire recommendation, and lists what the next round should probe.
+      <br><br><img src="docs/screenshots/scorecard.png" alt="Scorecard with a Lean hire recommendation, per-skill scores with evidence, strengths, concerns and next-round focus">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>Planned questions and transcript.</b> Planned questions tick themselves off as they're
+      covered. The transcript shows the vague answer that led to the "40%" follow-up.
+      <br><br><img src="docs/screenshots/transcript.png" alt="Planned questions checklist with three covered, and the live transcript">
+    </td>
+    <td width="50%" valign="top">
+      <b>Setup.</b> Only the Claude API key is required. The job description, resume and planned
+      questions can be pasted or uploaded as PDFs.
+      <br><br><img src="docs/screenshots/setup.png" alt="Setup tab with the API key, model, job description, candidate profile and planned questions">
+    </td>
+  </tr>
+</table>
+
 ## What it does
 
 - **Ask next**: 1–3 suggested questions after each answer: follow-ups on vague answers or
@@ -21,8 +54,12 @@ description, resume and planned questions can be uploaded as PDFs.
   the conversation. Each comes with a one-line reason.
 - **Signals**: strengths, vague spots, concerns and inconsistencies in the latest answer.
 - **Planned questions**: a checklist that ticks itself off as questions are asked or answered.
+- **Scorecard**: press **Grade candidate** for a 1–5 score per job-relevant skill with the evidence
+  behind it, strengths, concerns, a hire recommendation and what the next round should probe.
+  Press **Regrade** as the interview goes on. It's an aid for the interviewer, not a decision:
+  Claude is told to grade only job-relevant evidence and ignore protected characteristics.
 - **Transcript**: live, saved in the browser; click a speaker's name to switch them between
-  interviewer and candidate. **Export** downloads a Markdown write-up.
+  interviewer and candidate. **Export** downloads a Markdown write-up, including the scorecard.
 
 ## Build and install
 
@@ -157,4 +194,6 @@ static/permission.html  one-time microphone permission page
 src/sidepanel.js   UI, transcript, auto-suggest timing
 src/engine.js      prompt + Claude API call (structured JSON output)
 src/sample.js      sample interview for "Load sample interview"
+scripts/screenshots.mjs  regenerates docs/screenshots/ (npm run screenshots; needs Chrome, no API key)
+scripts/demo-data.mjs    the fictional interview and canned Claude replies used for the screenshots
 ```

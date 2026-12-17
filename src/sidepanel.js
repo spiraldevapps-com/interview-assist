@@ -41,6 +41,7 @@ const emptySession = () => ({
   manualPlanned: {}, // Q1 -> true when the interviewer ticked it
   signals: [],
   summary: "",
+  scorecard: null, // last grade: SCORECARD_SCHEMA result + gradedAt, turnCount
 });
 
 let settings, setup, session;
@@ -376,6 +377,40 @@ function showError(msg) {
 }
 
 $("#suggest-now").addEventListener("click", () => runSuggest());
+
+// ---------- scorecard ----------
+async function runGrade() {
+  if (!settings.apiKey) {
+    showGradeError("Add your Anthropic API key in Setup.");
+    return;
+  }
+  const turns = session.turns.map((t) => ({ ...t, role: roleOf(t.speaker) }));
+  if (!turns.some((t) => t.role === "candidate")) {
+    showGradeError("Nothing from the candidate yet to grade.");
+    return;
+  }
+  $("#grade").disabled = true;
+  $("#grade").textContent = "Grading…";
+  $("#scorecard").classList.add("loading");
+  showGradeError("");
+  try {
+    const result = await new SuggestionEngine(settings).grade({ setup, turns });
+    session.scorecard = { ...result, gradedAt: Date.now(), turnCount: session.turns.length };
+    saveSession();
+    renderScorecard();
+  } catch (err) {
+    showGradeError(describeError(err));
+  } finally {
+    $("#grade").disabled = false;
+    $("#scorecard").classList.remove("loading");
+    renderScorecard();
+  }
+}
+function showGradeError(msg) {
+  $("#grade-error").hidden = !msg;
+  $("#grade-error").textContent = msg;
+}
+$("#grade").addEventListener("click", () => runGrade());
 $("#auto").addEventListener("change", async (e) => {
   settings.auto = e.target.checked;
   await store.set("settings", settings);
@@ -500,11 +535,71 @@ function renderTranscript() {
   if (atBottom) box.scrollTop = box.scrollHeight;
 }
 
+const REC_LABEL = {
+  strong_hire: "Strong hire",
+  hire: "Hire",
+  lean_hire: "Lean hire",
+  lean_no_hire: "Lean no hire",
+  no_hire: "No hire",
+  not_enough_evidence: "Not enough evidence",
+};
+
+function renderScorecard() {
+  const box = $("#scorecard");
+  const sc = session.scorecard;
+  box.replaceChildren();
+  $("#grade").textContent = sc ? "Regrade" : "Grade candidate";
+  if (!sc) {
+    $("#scorecard-meta").textContent = "";
+    box.append(el("p", "empty", "When you've heard enough, press Grade candidate for scores per skill, evidence and a hire recommendation."));
+    return;
+  }
+  const newLines = session.turns.length - sc.turnCount;
+  $("#scorecard-meta").textContent = newLines > 0 ? `${newLines} new line${newLines > 1 ? "s" : ""} since graded` : "";
+
+  const verdict = el("div", "verdict");
+  verdict.append(el("span", `rec ${sc.recommendation}`, REC_LABEL[sc.recommendation] || sc.recommendation));
+  if (sc.overall_score) {
+    const overall = el("span", "overall", String(sc.overall_score));
+    overall.append(el("small", null, " / 5"));
+    verdict.append(overall);
+  }
+  box.append(verdict, el("p", "sc-summary", sc.summary));
+
+  const comps = el("div", "comps");
+  for (const c of sc.competencies || []) {
+    const band = c.score >= 4 ? "high" : c.score === 3 ? "mid" : c.score ? "low" : "";
+    const row = el("div", `comp ${band}`);
+    const head = el("div", "comp-head");
+    head.append(el("span", null, c.name));
+    if (c.score) {
+      const pips = el("span", "pips");
+      pips.title = `${c.score} / 5`;
+      for (let i = 1; i <= 5; i++) pips.append(el("span", i <= c.score ? "pip on" : "pip"));
+      head.append(pips);
+    } else head.append(el("span", "na", "not assessed"));
+    row.append(head, el("p", "ev", c.evidence));
+    comps.append(row);
+  }
+  box.append(comps);
+
+  for (const [key, title] of [["strengths", "Strengths"], ["concerns", "Concerns"], ["next_round_focus", "Probe in the next round"]]) {
+    if (!sc[key]?.length) continue;
+    const block = el("div", `sc-list ${key}`);
+    const ul = el("ul");
+    for (const item of sc[key]) ul.append(el("li", null, item));
+    block.append(el("h3", null, title), ul);
+    box.append(block);
+  }
+  box.append(el("p", "disclaimer", "AI-generated from the transcript. Use it to support your judgment, not replace it."));
+}
+
 function renderAll() {
   renderSourceControls();
   $("#auto").checked = !!settings.auto;
   renderSuggestions();
   renderPlanned();
+  renderScorecard();
   renderTranscript();
 }
 
@@ -521,6 +616,15 @@ $("#export").addEventListener("click", () => {
   for (const q of session.used) lines.push(`- ${q}`);
   lines.push("", "## Signals");
   for (const s of session.signals) lines.push(`- **${s.kind}:** ${s.note}`);
+  const sc = session.scorecard;
+  if (sc) {
+    lines.push("", "## Scorecard");
+    lines.push(`**Recommendation:** ${REC_LABEL[sc.recommendation] || sc.recommendation}` + (sc.overall_score ? ` (${sc.overall_score}/5)` : ""), "", sc.summary, "");
+    for (const c of sc.competencies || []) lines.push(`- **${c.name}:** ${c.score ? `${c.score}/5` : "not assessed"}. ${c.evidence}`);
+    for (const [key, title] of [["strengths", "Strengths"], ["concerns", "Concerns"], ["next_round_focus", "Probe in the next round"]]) {
+      if (sc[key]?.length) lines.push("", `**${title}:**`, ...sc[key].map((x) => `- ${x}`));
+    }
+  }
   lines.push("", "## Transcript");
   for (const t of session.turns) lines.push(`**${t.speaker}** (${roleOf(t.speaker)}): ${t.text}`, "");
   const blob = new Blob([lines.join("\n")], { type: "text/markdown" });
