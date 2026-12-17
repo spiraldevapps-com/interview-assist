@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.DS_Store
+
+# Your own Firebase project, OAuth client, allowed list and extension key.
+config.local.js
+*.pem

@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "Interview Copilot",
+  "version": "0.1.0",
+  "description": "Real-time question suggestions for interviewers on Google Meet, powered by Claude.",
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "tabCapture",
+    "identity"
+  ],
+  "host_permissions": [
+    "https://meet.google.com/*",
+    "https://api.anthropic.com/*",
+    "https://api.deepgram.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open Interview Copilot"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://meet.google.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "128": "icons/icon128.png"
+  }
+}

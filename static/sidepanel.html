@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interview Copilot</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">Interview Copilot</div>
+    <nav id="nav">
+      <button class="tab active" data-tab="live">Live</button>
+      <button class="tab" data-tab="setup">Setup</button>
+    </nav>
+    <div id="account" class="account" hidden>
+      <span id="account-email" class="muted"></span>
+      <button id="sign-out" class="small">Sign out</button>
+    </div>
+  </header>
+
+  <!-- LIVE -->
+  <main id="live" class="panel active">
+    <div id="status" class="status">
+      <span class="dot"></span><span id="status-text">Open a Google Meet call</span>
+      <button id="allow-mic" class="small" hidden>Allow mic</button>
+      <button id="listen" class="small primary" hidden>Start listening</button>
+    </div>
+
+    <section>
+      <div class="section-head">
+        <h2>Ask next</h2>
+        <div class="row">
+          <label class="toggle" title="Suggest automatically when the candidate pauses">
+            <input type="checkbox" id="auto" /> Auto
+          </label>
+          <button id="suggest-now" class="primary small">Suggest now</button>
+        </div>
+      </div>
+      <div id="focus-row" class="row">
+        <input id="focus" type="text" placeholder="Optional focus, e.g. “system design depth”" />
+      </div>
+      <div id="error" class="error" hidden></div>
+      <div id="summary" class="summary" hidden></div>
+      <div id="suggestions" class="suggestions">
+        <p class="empty">Suggestions appear here when the candidate pauses after an answer.</p>
+      </div>
+      <div id="signals" class="signals"></div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Planned questions <span id="planned-count" class="muted"></span></h2>
+      </div>
+      <ol id="planned" class="planned"></ol>
+    </section>
+
+    <section class="grow">
+      <div class="section-head">
+        <h2>Transcript</h2>
+        <div class="row">
+          <button id="export" class="small">Export</button>
+          <button id="reset" class="small danger">New interview</button>
+        </div>
+      </div>
+      <div id="transcript" class="transcript">
+        <p class="empty">Turn on captions (CC) in Meet, or use Start listening in audio mode. Click a speaker's name to switch them between interviewer and candidate.</p>
+      </div>
+      <form id="manual" class="manual">
+        <select id="manual-role">
+          <option value="candidate">Candidate</option>
+          <option value="interviewer">Interviewer</option>
+        </select>
+        <input id="manual-text" type="text" placeholder="Type a line or note (for other apps)" />
+        <button type="submit" class="small">Add</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- SETUP -->
+  <main id="setup" class="panel">
+    <form id="setup-form">
+      <section>
+        <h2>Claude API key <span class="req">required</span></h2>
+        <label>
+          <input name="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…" />
+          <span class="hint">The only thing you need to fill in. Get one at platform.claude.com. Stored only in this browser and sent only to api.anthropic.com.</span>
+        </label>
+        <div class="grid2">
+          <label>Model
+            <select name="model">
+              <option value="claude-opus-5-5">Claude Opus 5.5 (best)</option>
+              <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (faster)</option>
+              <option value="claude-haiku-5-5">Claude Haiku 5.5 (fastest)</option>
+            </select>
+          </label>
+          <label>Thinking effort
+            <select name="effort">
+              <option value="low">Low (fastest)</option>
+              <option value="medium">Medium</option>
+              <option value="high">High (slowest)</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h2>Interview details <span class="opt">optional</span></h2>
+        <p class="hint top">Without these, suggestions come only from the conversation. Each one you add makes them sharper.</p>
+        <div class="field">
+          <div class="field-head"><span>Role / job description</span><button type="button" class="small upload" data-field="role">Upload PDF</button></div>
+          <textarea name="role" rows="4" placeholder="Paste or upload the job description"></textarea>
+          <span class="upload-note" data-for="role" hidden></span>
+        </div>
+        <div class="field">
+          <div class="field-head"><span>Candidate profile</span><button type="button" class="small upload" data-field="profile">Upload PDF</button></div>
+          <textarea name="profile" rows="6" placeholder="Paste or upload the resume, LinkedIn profile or recruiter notes"></textarea>
+          <span class="upload-note" data-for="profile" hidden></span>
+        </div>
+        <div class="field">
+          <div class="field-head"><span>Planned questions <span class="muted">(one per line; “# Section” groups them)</span></span><button type="button" class="small upload" data-field="questions">Upload PDF</button></div>
+          <textarea name="questions" rows="6" placeholder="# Background&#10;Walk me through your current role.&#10;# System design&#10;How would you design an idempotent payments API?"></textarea>
+          <span class="upload-note" data-for="questions" hidden></span>
+        </div>
+        <div class="field">
+          <div class="field-head"><span>Notes for the copilot <span class="muted">(what to dig into, red flags)</span></span></div>
+          <textarea name="notes" rows="3" placeholder="Check depth on Kafka; they claim to have led a migration — verify ownership."></textarea>
+        </div>
+        <input type="file" id="file-input" accept=".pdf,.txt,.md,application/pdf,text/plain" hidden />
+        <button type="button" id="load-sample" class="small">Load sample interview</button>
+      </section>
+
+      <section>
+        <h2>How to hear the call <span class="opt">optional</span></h2>
+        <label>Transcript source
+          <select name="source">
+            <option value="captions">Google Meet captions (free, Meet only)</option>
+            <option value="gemini">Meeting audio + mic, Gemini Live (any web meeting)</option>
+            <option value="audio">Meeting audio + mic, Deepgram (any web meeting)</option>
+          </select>
+          <span class="hint" data-source="captions">Reads Meet's live captions. Turn on CC in the call. Nothing else to set up.</span>
+          <span class="hint" data-source="gemini" hidden>Records the meeting tab and your mic separately and transcribes them with Gemini Live through Firebase. No extra key needed. Works with Meet, Zoom, Teams and others in a Chrome tab.</span>
+          <span class="hint" data-source="audio" hidden>Records the meeting tab and your mic separately and transcribes them with Deepgram (paid per minute). Can tell several people on the call apart.</span>
+        </label>
+        <div class="grid2" data-source="audio" hidden>
+          <label>Deepgram API key
+            <input name="deepgramKey" type="password" autocomplete="off" placeholder="From console.deepgram.com" />
+          </label>
+          <label>Spoken language
+            <select name="sttLanguage">
+              <option value="en">English</option>
+              <option value="multi">Multilingual / mixed</option>
+              <option value="es">Spanish</option>
+              <option value="fr">French</option>
+              <option value="de">German</option>
+              <option value="hi">Hindi</option>
+              <option value="pt">Portuguese</option>
+              <option value="ja">Japanese</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <details class="more">
+        <summary>More settings <span class="opt">optional</span></summary>
+        <section>
+          <label>Interviewer names in captions <span class="muted">(comma-separated)</span>
+            <input name="interviewers" type="text" placeholder="You" />
+            <span class="hint">Meet labels your own captions “You”. Add co-panelists here; everyone else counts as the candidate.</span>
+          </label>
+          <label>Suggest after the candidate pauses for
+            <select name="pauseSec">
+              <option value="2">2 seconds</option>
+              <option value="3">3 seconds</option>
+              <option value="5">5 seconds</option>
+              <option value="8">8 seconds</option>
+            </select>
+          </label>
+        </section>
+      </details>
+      <div class="row end">
+        <span id="save-msg" class="muted" hidden></span>
+        <button type="submit" class="primary" id="save-btn">Save</button>
+      </div>
+    </form>
+  </main>
+
+  <!-- LOGIN -->
+  <main id="login" class="panel">
+    <div class="login-box">
+      <div class="login-icon">?</div>
+      <h1>Interview Copilot</h1>
+      <p class="muted">Sign in with your work Google account to continue.</p>
+      <button id="sign-in" class="primary">Sign in with Google</button>
+      <p id="login-error" class="error" hidden></p>
+    </div>
+  </main>
+
+  <template id="suggestion-tpl">
+    <article class="suggestion">
+      <div class="meta"><span class="kind"></span><span class="planned-tag"></span></div>
+      <p class="question"></p>
+      <p class="why"></p>
+      <div class="actions">
+        <button class="small primary asked">Asked</button>
+        <button class="small copy">Copy</button>
+        <button class="small dismiss">Dismiss</button>
+      </div>
+    </article>
+  </template>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "interview-copilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome extension that listens to Google Meet captions and suggests interview questions in real time using Claude.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "dev": "node build.mjs --serve"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "firebase": "^13.5.1",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}
